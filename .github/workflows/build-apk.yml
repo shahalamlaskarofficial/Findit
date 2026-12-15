@@ -1,4 +1,4 @@
-name: Build FindIt Android APK
+name: Auto-Unzip & Build FindIt APK
 
 on:
   push:
@@ -6,13 +6,37 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  build-apk:
+  unzip-and-build:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Auto-Extract Uploaded ZIP (If Present)
+        run: |
+          shopt -s nullglob
+          ZIPS=(*.zip)
+          if [ ${#ZIPS[@]} -gt 0 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            for ZIP in "${ZIPS[@]}"; do
+              echo "Extracting $ZIP..."
+              unzip -o "$ZIP" -x ".github/workflows/*"
+              rm -f "$ZIP"
+            done
+            git add -A
+            if ! git diff --cached --quiet; then
+              git commit -m "Auto-unzip uploaded archive"
+              git push origin HEAD:main
+            fi
+          else
+            echo "No ZIP file found in root. Continuing..."
+          fi
 
       - name: Sync Web App Files into Android Assets
         run: |
